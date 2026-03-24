@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from enum import Enum
 from typing import Literal
@@ -21,6 +21,7 @@ class DisplayMode(str, Enum):
 class VocabEntry(BaseModel):
     id: str
     lemmaEn: str = Field(min_length=1)
+    phonetic: str = ""
     pos: str = ""
     glossZh: str = Field(min_length=1)
     glossTokens: list[str] = Field(default_factory=list)
@@ -49,7 +50,9 @@ class Replacement(BaseModel):
     end: int
     sourceZh: str
     targetEn: str
+    phonetic: str = ""
     pos: str
+    learningTier: str = "intermediate"
     score: float
     renderMode: DisplayMode
     renderedText: str
@@ -66,12 +69,23 @@ class TransformStats(BaseModel):
     totalCandidates: int
     totalReplacements: int
     averageConfidence: float
+    suppressedLowValueCandidates: int
+    suppressedLowValueVocab: int
+
+
+class WordSummary(BaseModel):
+    english: str = Field(min_length=1)
+    phonetic: str = ""
+    pos: str = ""
+    glossZh: str = Field(min_length=1)
 
 
 class TransformResult(BaseModel):
     tokens: list[TextToken]
     replacements: list[Replacement]
+    wordSummaries: list[WordSummary] = Field(default_factory=list)
     stats: TransformStats
+    notices: list[str] = Field(default_factory=list)
     renderedText: str
     originalText: str
 
@@ -84,3 +98,4 @@ class ParseVocabResponse(BaseModel):
 class PreviewResponse(BaseModel):
     replacements: list[Replacement]
     stats: TransformStats
+    notices: list[str] = Field(default_factory=list)

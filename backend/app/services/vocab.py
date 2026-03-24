@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import csv
 import io
@@ -13,9 +13,13 @@ from app.schemas import VocabEntry
 
 HEADER_ALIASES = {
     "lemma_en": ["lemma_en", "lemma", "english", "word", "en", "英文", "单词"],
+    "phonetic": ["phonetic", "ipa", "pronunciation", "音标", "英标", "国际音标"],
     "pos": ["pos", "part_of_speech", "词性", "词类"],
     "gloss_zh": ["gloss_zh", "gloss", "meaning", "cn", "zh", "中文释义", "释义", "中文"],
 }
+INLINE_PATTERN = re.compile(
+    r"^(?P<lemma>\S+)\s+(?:\[(?P<phonetic>[^\]]+)\]\s+)?(?P<pos>[a-zA-Z./]+)\s*(?P<gloss>.+)$"
+)
 
 
 @dataclass
@@ -58,25 +62,33 @@ def _parse_csv(text: str, warnings: list[str]) -> list[VocabEntry]:
         return _parse_txt(text, warnings)
 
     header_map = _resolve_header_map(reader.fieldnames)
-    missing = [k for k, v in header_map.items() if v is None]
-    if missing:
-        warnings.append(f"CSV 表头缺少关键列: {', '.join(missing)}，已尽量回退解析。")
+    if not header_map["lemma_en"] or not header_map["gloss_zh"]:
+        warnings.append("CSV 表头缺少关键列（英文/中文释义），已尽量回退解析。")
 
     entries: list[VocabEntry] = []
     for row_idx, row in enumerate(reader, start=2):
-        lemma = _get_row_value(row, header_map["lemma_en"]) if header_map["lemma_en"] else ""
-        pos = _get_row_value(row, header_map["pos"]) if header_map["pos"] else ""
-        gloss = _get_row_value(row, header_map["gloss_zh"]) if header_map["gloss_zh"] else ""
+        lemma = _get_row_value(row, header_map["lemma_en"])
+        phonetic = _get_row_value(row, header_map["phonetic"])
+        pos = _get_row_value(row, header_map["pos"])
+        gloss = _get_row_value(row, header_map["gloss_zh"])
 
         if not (lemma and gloss):
             candidate_values = [v.strip() for v in row.values() if v and v.strip()]
-            if len(candidate_values) >= 3:
-                lemma, pos, gloss = candidate_values[0], candidate_values[1], candidate_values[2]
-            else:
+            parsed = _parse_fallback_columns(candidate_values)
+            if parsed is None:
                 warnings.append(f"第 {row_idx} 行缺少必要字段，已跳过。")
                 continue
+            lemma, phonetic, pos, gloss = parsed
 
-        entries.append(_build_entry(len(entries) + 1, lemma=lemma, pos=pos, gloss=gloss))
+        entries.append(
+            _build_entry(
+                len(entries) + 1,
+                lemma=lemma,
+                phonetic=phonetic,
+                pos=pos,
+                gloss=gloss,
+            )
+        )
 
     return entries
 
@@ -88,13 +100,52 @@ def _parse_txt(text: str, warnings: list[str]) -> list[VocabEntry]:
         if not line:
             continue
         parts = [part.strip() for part in re.split(r"[\t,|]", line) if part.strip()]
-        if len(parts) < 3:
-            warnings.append(f"第 {line_no} 行格式无效（需要 英文,词性,中文释义），已跳过。")
+
+        parsed = _parse_fallback_columns(parts)
+        if parsed is None:
+            parsed = _parse_inline_line(line)
+        if parsed is None:
+            warnings.append(
+                "第 "
+                f"{line_no}"
+                " 行格式无效（需要 英文,音标,词性,中文释义 或 英文,词性,中文释义，"
+                "或 英文 [音标] 词性.中文释义），已跳过。"
+            )
             continue
 
-        entries.append(_build_entry(len(entries) + 1, lemma=parts[0], pos=parts[1], gloss=parts[2]))
+        lemma, phonetic, pos, gloss = parsed
+        entries.append(
+            _build_entry(
+                len(entries) + 1,
+                lemma=lemma,
+                phonetic=phonetic,
+                pos=pos,
+                gloss=gloss,
+            )
+        )
 
     return entries
+
+
+def _parse_fallback_columns(values: list[str]) -> tuple[str, str, str, str] | None:
+    if len(values) >= 4:
+        return values[0], values[1], values[2], " ".join(values[3:])
+    if len(values) == 3:
+        return values[0], "", values[1], values[2]
+    return None
+
+
+def _parse_inline_line(line: str) -> tuple[str, str, str, str] | None:
+    match = INLINE_PATTERN.match(line)
+    if not match:
+        return None
+    lemma = match.group("lemma").strip()
+    phonetic = (match.group("phonetic") or "").strip()
+    pos = match.group("pos").strip()
+    gloss = match.group("gloss").strip()
+    if not lemma or not gloss:
+        return None
+    return lemma, phonetic, pos, gloss
 
 
 def _resolve_header_map(fieldnames: list[str]) -> dict[str, str | None]:
@@ -120,11 +171,12 @@ def _get_row_value(row: dict[str, str], key: str | None) -> str:
     return (row.get(key) or "").strip()
 
 
-def _build_entry(idx: int, lemma: str, pos: str, gloss: str) -> VocabEntry:
+def _build_entry(idx: int, lemma: str, phonetic: str, pos: str, gloss: str) -> VocabEntry:
     gloss_tokens = [token.strip() for token in jieba.lcut(gloss) if token.strip()]
     return VocabEntry(
         id=f"v-{idx}",
         lemmaEn=lemma.strip(),
+        phonetic=phonetic.strip(),
         pos=pos.strip(),
         glossZh=gloss.strip(),
         glossTokens=gloss_tokens,

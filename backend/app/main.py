@@ -1,7 +1,10 @@
 ﻿from __future__ import annotations
 
+import os
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, RedirectResponse
 
 from app.schemas import ParseVocabResponse, PreviewRequest, PreviewResponse, TransformRequest, TransformResult
 from app.services.transform import transform_text
@@ -49,7 +52,25 @@ def transform(req: TransformRequest) -> TransformResult:
 def preview(req: PreviewRequest) -> PreviewResponse:
     result = transform_text(req)
     ranked = sorted(result.replacements, key=lambda item: item.score, reverse=True)
-    return PreviewResponse(replacements=ranked[: req.limit], stats=result.stats)
+    return PreviewResponse(replacements=ranked[: req.limit], stats=result.stats, notices=result.notices)
+
+
+# Bundle Frontend
+FRONTEND_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "..", "frontend", "dist")
+
+if os.path.exists(FRONTEND_PATH):
+    app.mount("/assets", StaticFiles(directory=os.path.join(FRONTEND_PATH, "assets")), name="assets")
+
+    @app.get("/")
+    async def serve_index():
+        return FileResponse(os.path.join(FRONTEND_PATH, "index.html"))
+
+    @app.get("/{rest_of_path:path}")
+    async def serve_static_or_index(rest_of_path: str):
+        file_path = os.path.join(FRONTEND_PATH, rest_of_path)
+        if os.path.isfile(file_path):
+            return FileResponse(file_path)
+        return FileResponse(os.path.join(FRONTEND_PATH, "index.html"))
 
 
 if __name__ == "__main__":

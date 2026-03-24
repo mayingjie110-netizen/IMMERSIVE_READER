@@ -162,6 +162,19 @@ button:disabled {
   font-size: 14px;
 }
 
+.export-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.export-control {
+  min-width: 180px;
+  margin-bottom: 0;
+}
+
 .result-text {
   font-family: "Source Han Serif SC", "Noto Serif SC", serif;
   line-height: 1.95;
@@ -188,6 +201,29 @@ button:disabled {
 .replacement:hover {
   color: #0d4f31;
   background: linear-gradient(180deg, transparent 45%, #c4e8d4 45%);
+}
+
+.word-summary {
+  margin-top: 16px;
+}
+
+.word-summary h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.word-summary-list {
+  display: grid;
+  gap: 8px;
+}
+
+.word-summary-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffef9;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 @media (max-width: 860px) {
