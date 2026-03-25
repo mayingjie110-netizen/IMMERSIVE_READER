@@ -15,8 +15,14 @@
 ## 技术栈
 
 - 前端：React + TypeScript + Vite
-- 后端：FastAPI + Python
-- NLP：jieba + scikit-learn
+- 后端：FastAPI + Python (极致轻量化，移除 sklearn/numpy)
+- NLP：jieba + 自研轻量级 TF-IDF 匹配引擎
+
+## 优势 (2.0 轻量版)
+
+- **零依赖运行**：移除了 500MB+ 的机器学习库，后端环境极其精简。
+- **前后端合一**：后端直接托管前端打包后的 `dist` 目录，单进程启动。
+- **高性能**：自研匹配算法针对中文沉浸式阅读优化，响应更快。
 
 ## 仓库结构
 

@@ -14,3 +14,11 @@ frontend/dist/
 .codex/
 *.log
 .DS_Store
+
+# Build artifacts
+dist/
+build/
+*.spec
+
+# Images/Screenshots
+*.png
